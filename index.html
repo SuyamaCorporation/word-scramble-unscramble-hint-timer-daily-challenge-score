@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ワードスクランブル</title>
+<script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex items-center justify-center p-4">
+<div class="w-full max-w-lg">
+  <h1 class="text-3xl font-bold text-center text-yellow-400 mb-2">ワードスクランブル</h1>
+  <p class="text-center text-gray-400 text-sm mb-6">バラバラの文字を正しい単語に並び替えよう</p>
+
+  <div class="bg-gray-800 rounded-xl p-4 mb-4 flex flex-wrap gap-3 items-center justify-between">
+    <div>
+      <label class="text-gray-400 text-sm mr-2" for="category">カテゴリ:</label>
+      <select id="category" class="bg-gray-700 text-white rounded px-2 py-1 text-sm" aria-label="カテゴリ選択">
+        <option value="animals">動物</option>
+        <option value="countries">国</option>
+        <option value="food">食べ物</option>
+        <option value="tech">テクノロジー</option>
+      </select>
+    </div>
+    <div>
+      <label class="text-gray-400 text-sm mr-2" for="timelimit">制限時間:</label>
+      <select id="timelimit" class="bg-gray-700 text-white rounded px-2 py-1 text-sm" aria-label="制限時間選択">
+        <option value="30">30秒</option>
+        <option value="60" selected>60秒</option>
+        <option value="0">無制限</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="bg-gray-800 rounded-xl p-4 mb-4 flex justify-around text-center">
+    <div><div id="score" class="text-3xl font-bold text-green-400">0</div><div class="text-gray-400 text-xs mt-1">スコア</div></div>
+    <div><div id="streak" class="text-3xl font-bold text-yellow-400">0</div><div class="text-gray-400 text-xs mt-1">連続正解</div></div>
+    <div><div id="timer" class="text-3xl font-bold text-blue-400">-</div><div class="text-gray-400 text-xs mt-1">残り秒</div></div>
+    <div><div id="bestscore" class="text-3xl font-bold text-purple-400">0</div><div class="text-gray-400 text-xs mt-1">ベスト</div></div>
+  </div>
+
+  <div class="bg-gray-800 rounded-xl p-6 mb-4 text-center">
+    <div id="scrambled" class="text-5xl font-bold tracking-widest text-white mb-6 font-mono" aria-live="polite">-</div>
+    <input id="answer" type="text" placeholder="答えを入力..."
+      class="w-full bg-gray-700 rounded-lg px-4 py-3 text-xl text-center uppercase tracking-widest focus:outline-none focus:ring-2 focus:ring-yellow-400"
+      aria-label="答えを入力" autocomplete="off" autocorrect="off" spellcheck="false" disabled>
+    <div id="feedback" class="mt-3 h-6 text-lg font-semibold" aria-live="polite"></div>
+  </div>
+
+  <div class="flex gap-3 mb-4">
+    <button id="hintbtn" class="flex-1 bg-blue-600 hover:bg-blue-700 rounded-lg py-2 font-semibold transition" aria-label="ヒントを見る" disabled>ヒント（-5点）</button>
+    <button id="skipbtn" class="flex-1 bg-gray-600 hover:bg-gray-700 rounded-lg py-2 font-semibold transition" aria-label="スキップ" disabled>スキップ</button>
+    <button id="startbtn" class="flex-1 bg-yellow-500 hover:bg-yellow-600 text-black rounded-lg py-2 font-semibold transition" aria-label="ゲーム開始">スタート</button>
+  </div>
+
+  <div id="hint" class="bg-gray-800 rounded-xl p-3 text-center text-gray-300 text-sm hidden" aria-live="polite"></div>
+</div>
+
+<script>
+const WORDS = {
+  animals:['elephant','dolphin','penguin','giraffe','kangaroo','crocodile','butterfly','octopus','flamingo','cheetah','gorilla','hamster','hedgehog','lobster','panther'],
+  countries:['france','brazil','canada','mexico','sweden','norway','turkey','greece','poland','ukraine','vietnam','taiwan','nigeria','kenya','morocco'],
+  food:['spaghetti','avocado','broccoli','cinnamon','chocolate','strawberry','pineapple','mushroom','zucchini','eggplant','asparagus','croissant','dumpling','pancake','noodle'],
+  tech:['keyboard','monitor','database','algorithm','compiler','interface','software','hardware','network','browser','function','variable','iterator','protocol','terminal']
+};
+const HINTS = {
+  animals:{elephant:'大きな耳と長い鼻',dolphin:'賢い海の哺乳類',penguin:'南極に住む鳥',giraffe:'長い首の動物',kangaroo:'袋に子供を入れる',crocodile:'危険な爬虫類',butterfly:'美しい昆虫',octopus:'8本足の生き物',flamingo:'ピンクの脚の長い鳥',cheetah:'最速の陸上動物',gorilla:'大型類人猿',hamster:'小さなペット',hedgehog:'針のある小動物',lobster:'赤い甲殻類',panther:'黒い大型ネコ科'},
+  countries:{france:'エッフェル塔の国',brazil:'サッカー王国',canada:'カエデの葉の国',mexico:'タコスの国',sweden:'北欧の福祉国家',norway:'フィヨルドの国',turkey:'東西の橋渡し',greece:'民主主義の発祥地',poland:'東ヨーロッパ',ukraine:'ひまわりの国',vietnam:'アオザイの国',taiwan:'東アジアの島国',nigeria:'アフリカ最大の人口',kenya:'マラソン王国',morocco:'砂漠と青い街'},
+  food:{spaghetti:'長いパスタ',avocado:'森のバター',broccoli:'緑の花野菜',cinnamon:'スパイス',chocolate:'甘い定番',strawberry:'赤い果物',pineapple:'南国の果物',mushroom:'キノコ',zucchini:'緑の細長い野菜',eggplant:'ナス',asparagus:'アスパラガス',croissant:'フランスのパン',dumpling:'餃子風料理',pancake:'平たいケーキ',noodle:'麺類'},
+  tech:{keyboard:'入力デバイス',monitor:'表示装置',database:'データ保存庫',algorithm:'問題解法手順',compiler:'コード変換器',interface:'接点・境界',software:'プログラム集合',hardware:'物理機器',network:'コンピュータ接続網',browser:'Web閲覧ソフト',function:'処理のまとまり',variable:'値を入れる箱',iterator:'順番に処理する仕組み',protocol:'通信規約',terminal:'コマンド入力画面'}
+};
+
+let currentWord='', score=0, streak=0, timerVal=0, timerInterval=null, gameRunning=false, hintUsed=false;
+const bestInit = parseInt(localStorage.getItem('scramble_best')||'0');
+document.getElementById('bestscore').textContent = bestInit;
+
+function scramble(w) {
+  const a=w.split('');
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  const r=a.join('');
+  return r===w?scramble(w):r;
+}
+
+function setGameControls(enabled) {
+  ['answer','hintbtn','skipbtn'].forEach(id=>{
+    document.getElementById(id).disabled = !enabled;
+  });
+}
+
+function newWord() {
+  const cat=document.getElementById('category').value;
+  const pool=WORDS[cat];
+  currentWord=pool[Math.floor(Math.random()*pool.length)];
+  document.getElementById('scrambled').textContent=scramble(currentWord).toUpperCase();
+  document.getElementById('answer').value='';
+  document.getElementById('hint').classList.add('hidden');
+  document.getElementById('feedback').textContent='';
+  hintUsed=false;
+  document.getElementById('answer').focus();
+}
+
+function showFeedback(msg, color) {
+  const el=document.getElementById('feedback');
+  el.textContent=msg;
+  el.className='mt-3 h-6 text-lg font-semibold '+color;
+  setTimeout(()=>{el.textContent='';},1200);
+}
+
+function checkAnswer() {
+  const ans=document.getElementById('answer').value.trim().toLowerCase();
+  if(!ans||!gameRunning)return;
+  if(ans===currentWord){
+    const pts=hintUsed?5:10;
+    score+=pts; streak++;
+    document.getElementById('score').textContent=score;
+    document.getElementById('streak').textContent=streak;
+    const curBest=parseInt(localStorage.getItem('scramble_best')||'0');
+    if(score>curBest){localStorage.setItem('scramble_best',score);document.getElementById('bestscore').textContent=score;}
+    showFeedback('+'+pts+'点 正解!','text-green-400');
+    newWord();
+  } else {
+    streak=0; document.getElementById('streak').textContent=0;
+    showFeedback('不正解... もう一度!','text-red-400');
+    document.getElementById('answer').value='';
+  }
+}
+
+function startGame() {
+  score=0; streak=0;
+  document.getElementById('score').textContent=0;
+  document.getElementById('streak').textContent=0;
+  gameRunning=true;
+  if(timerInterval)clearInterval(timerInterval);
+  const limit=parseInt(document.getElementById('timelimit').value);
+  if(limit>0){
+    timerVal=limit;
+    document.getElementById('timer').textContent=timerVal;
+    timerInterval=setInterval(()=>{
+      timerVal--;
+      document.getElementById('timer').textContent=timerVal;
+      if(timerVal<=0){
+        clearInterval(timerInterval); gameRunning=false;
+        setGameControls(false);
+        document.getElementById('scrambled').textContent='ゲーム終了';
+        document.getElementById('answer').value='';
+        showFeedback('終了! スコア: '+score+'点','text-yellow-400');
+        document.getElementById('startbtn').textContent='もう一度';
+      }
+    },1000);
+  } else {
+    document.getElementById('timer').textContent='∞';
+  }
+  setGameControls(true);
+  document.getElementById('startbtn').textContent='リスタート';
+  newWord();
+}
+
+document.getElementById('startbtn').addEventListener('click',startGame);
+document.getElementById('hintbtn').addEventListener('click',()=>{
+  if(!gameRunning||!currentWord)return;
+  const cat=document.getElementById('category').value;
+  const hintText=HINTS[cat][currentWord]||currentWord[0].toUpperCase()+'???';
+  const hintEl=document.getElementById('hint');
+  hintEl.textContent='ヒント: '+hintText;
+  hintEl.classList.remove('hidden');
+  hintUsed=true;
+});
+document.getElementById('skipbtn').addEventListener('click',()=>{
+  if(!gameRunning)return;
+  streak=0; document.getElementById('streak').textContent=0;
+  const ans=currentWord.toUpperCase();
+  showFeedback('正解は「'+ans+'」','text-gray-400');
+  setTimeout(newWord,1200);
+});
+document.getElementById('answer').addEventListener('keydown',(e)=>{
+  if(e.key==='Enter')checkAnswer();
+});
+document.getElementById('answer').addEventListener('input',()=>{
+  if(!gameRunning)return;
+  const ans=document.getElementById('answer').value.trim().toLowerCase();
+  if(ans.length===currentWord.length)checkAnswer();
+});
+</script>
+</body>
+</html>
